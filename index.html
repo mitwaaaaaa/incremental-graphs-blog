@@ -1,0 +1,1153 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Almost-Linear Time Algorithms for Incremental Graphs</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+</head>
+<body>
+
+  <!-- NAV SIDEBAR -->
+  <nav id="sidebar">
+    <div class="nav-logo">∞ Graph Theory</div>
+    <ul>
+      <li><a href="#hero" class="nav-link active">Home</a></li>
+      <li><a href="#intuition" class="nav-link">Intuition</a></li>
+      <li><a href="#formalization" class="nav-link">Problem</a></li>
+      <li><a href="#motivation" class="nav-link">Motivation</a></li>
+      <li><a href="#breakthrough" class="nav-link">Breakthrough</a></li>
+      <li><a href="#bridge" class="nav-link">Flow → Cycles</a></li>
+      <li><a href="#minratio" class="nav-link">Min-Ratio Cycle</a></li>
+      <li><a href="#routing" class="nav-link">ℓ₁-Routing</a></li>
+      <li><a href="#hrg" class="nav-link">HRG</a></li>
+      <li><a href="#pipeline" class="nav-link">Pipeline</a></li>
+      <li><a href="#applications" class="nav-link">Applications</a></li>
+      <li><a href="#performance" class="nav-link">Performance</a></li>
+      <li><a href="#conclusion" class="nav-link">Conclusion</a></li>
+      <li><a href="#references" class="nav-link">References</a></li>
+    </ul>
+  </nav>
+
+  <div id="hamburger" onclick="toggleSidebar()">☰</div>
+
+  <main id="content">
+
+    <!-- ═══════════════════════════════════════════ HERO -->
+    <section id="hero">
+      <canvas id="hero-canvas"></canvas>
+      <div class="hero-text">
+        <div class="hero-badge">Research Paper Explainer · 2024</div>
+        <h1 class="hero-title">
+          <span class="grad">Almost-Linear Time</span><br/>
+          Algorithms for<br/>Incremental Graphs
+        </h1>
+        <p class="hero-sub">Breaking dynamic graph barriers with almost-linear time algorithms for cycle detection, SCCs, shortest paths, and minimum-cost flow.</p>
+        <div class="hero-chips">
+          <span class="chip">Graph Theory</span>
+          <span class="chip">Algorithms</span>
+          <span class="chip">Dynamic Graphs</span>
+          <span class="chip">Min-Cost Flow</span>
+        </div>
+        <a href="#intuition" class="hero-btn">Start Reading ↓</a>
+      </div>
+      <div class="hero-scroll-hint">scroll to explore</div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ INTUITION -->
+    <section id="intuition" class="section">
+      <div class="section-inner">
+        <div class="section-label">01 — Intuition</div>
+        <h2>Imagine a city that never stops growing</h2>
+        <p class="lead">Every day, new roads are added. Connections evolve. But we still need answers — instantly.</p>
+
+        <div class="two-col">
+          <div class="prose">
+            <!-- BLOCK 1: HOOK -->
+            <p>Imagine a city that never stops growing.</p>
+            
+            <p>Every day, new roads are constructed, intersections are added, and connections between districts evolve.</p>
+
+            <!-- BLOCK 2: QUESTIONS CARD -->
+            <div class="card">
+              <p><strong>At any moment, we need to answer:</strong></p>
+              <ul>
+                <li>🔁 Is there a cycle?</li>
+                <li>📍 What is the shortest path?</li>
+                <li>🔗 Are two regions connected?</li>
+              </ul>
+            </div>
+
+            <p class="section-title">The naive approach</p>
+            <p>Every time a new edge is added, we recompute everything from scratch.</p>
+            <p class="highlight danger">This quickly becomes too slow for large graphs.</p>
+
+            <p class="section-title">The real challenge</p>
+            <p>Can we maintain answers efficiently as the graph grows?</p>
+            
+            <p>For large graphs, naive recomputation becomes roughly <strong>quadratic or worse</strong> in practice.</p>
+
+            <!-- CORE INSIGHT -->
+            <div class="callout big">
+  <p><strong>💡 The key idea:</strong></p>
+
+  <p>
+    Instead of recomputing shortest paths, cycles, or connectivity after every update,
+    we maintain a structure that already contains this information.
+  </p>
+
+  <p>
+    When the graph changes, we update this structure — not the answers themselves.
+  </p>
+</div>
+
+            <!-- TRANSITION -->
+            <div class="callout">
+              🚀 <strong>What comes next?</strong>
+              <p style="margin: 0.5rem 0 0.3rem;">To build this structure, the paper introduces ideas like:</p>
+              <ul>
+                <li>Routing flow instead of tracking paths</li>
+                <li>Finding special cycles (min-ratio cycles)</li>
+                <li>Using optimization tools like interior point methods</li>
+              </ul>
+              <p style="margin: 0.6rem 0 0;">We'll break these down step by step.</p>
+            </div>
+          </div>
+          <div class="viz-box">
+            <p class="hint">Watch how a single edge changes everything →</p>
+            <div class="viz-label">Watch the graph grow</div>
+            <svg id="growing-graph"></svg>
+            <div class="viz-controls">
+              <button id="grow-play" class="btn-ctrl">▶ Play</button>
+              <button id="grow-reset" class="btn-ctrl">↺ Reset</button>
+              <div class="slider-row">
+                <label>Speed</label>
+                <input type="range" id="grow-speed" min="200" max="2000" value="800" step="100"/>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="cost-compare">
+          <div class="cost-card naive">
+            <div class="cost-title">Naive Approach</div>
+            <div class="cost-formula">Quadratic or worse</div>
+            <div class="cost-desc">Recompute from scratch after every edge insertion. Fine for tiny graphs. Catastrophic at scale.</div>
+            <div class="cost-bar-wrap"><div class="cost-bar naive-bar"></div></div>
+          </div>
+          <div class="cost-card smart">
+            <div class="cost-title">This Paper</div>
+            <div class="cost-formula">Õ(m) total</div>
+            <div class="cost-desc">Almost-linear time across all insertions. The entire sequence of updates costs barely more than a single pass.</div>
+            <div class="cost-bar-wrap"><div class="cost-bar smart-bar"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ FORMALIZATION -->
+    <section id="formalization" class="section alt">
+      <div class="section-inner">
+        <div class="section-label">02 — Problem Formalization</div>
+        <h2>What exactly is an incremental graph?</h2>
+        <p class="lead">Let's move from intuition to a precise formulation of the problem.</p>
+
+        <div class="two-col">
+          <div class="prose">
+            <p>We model our "growing city" as a <strong>directed graph</strong>:</p>
+            <ul>
+              <li><strong>Vertices (V)</strong> → intersections</li>
+              <li><strong>Edges (E)</strong> → roads</li>
+            </ul>
+            <p>Each edge carries additional information:</p>
+            <ul>
+              <li><strong>Cost c(e)</strong> → travel time or price</li>
+              <li><strong>Capacity u(e)</strong> → how much flow it can carry</li>
+            </ul>
+
+            <div class="callout">
+              <span class="callout-icon">⚡</span>
+              <span>Unlike standard graph problems, this graph is <strong>not static</strong>. Edges are added one-by-one over time — and never removed.</span>
+            </div>
+
+            <p>This is called the <strong>incremental (insertion-only) model</strong>.</p>
+
+            <p>After <em>every single edge insertion</em>, we must immediately answer queries about:</p>
+          </div>
+
+          <div class="viz-box">
+            <div class="viz-label">This is an incremental graph — edges arrive over time</div>
+            <svg id="incremental-graph"></svg>
+            <div class="viz-controls">
+              <button id="incr-play" class="btn-ctrl">▶ Play</button>
+              <button id="incr-reset" class="btn-ctrl">↺ Reset</button>
+              <div class="slider-row">
+                <label>Speed</label>
+                <input type="range" id="incr-speed" min="200" max="2000" value="600" step="100"/>
+              </div>
+            </div>
+            <div id="incr-counter" class="viz-counter">0 / 12 edges inserted</div>
+          </div>
+        </div>
+
+        <div class="problem-grid">
+          <div class="problem-card">
+            <div class="problem-icon">🔁</div>
+            <div class="problem-title">Cycle Detection</div>
+            <div class="problem-desc">Did we just create a loop?</div>
+          </div>
+          <div class="problem-card">
+            <div class="problem-icon">📍</div>
+            <div class="problem-title">Shortest Path</div>
+            <div class="problem-desc">What's the cheapest route from A to B?</div>
+          </div>
+          <div class="problem-card">
+            <div class="problem-icon">🔗</div>
+            <div class="problem-title">Connectivity / SCC</div>
+            <div class="problem-desc">Are two regions now strongly connected?</div>
+          </div>
+          <div class="problem-card">
+            <div class="problem-icon">💸</div>
+            <div class="problem-title">Min-Cost Flow</div>
+            <div class="problem-desc">What's the optimal way to route flow?</div>
+          </div>
+        </div>
+
+        <div class="prose-full">
+          <p>At first glance, this seems easy — we already know algorithms for all of these problems.</p>
+          <p>But here's the catch:</p>
+          <div class="callout">
+            <span class="callout-icon">💥</span>
+            <span>We must solve them <strong>after every update</strong>.</span>
+          </div>
+
+          <p>A naive approach would be:</p>
+          <p style="font-family: 'Fira Code', monospace; background: rgba(248,113,113,0.1); padding: 0.5rem 1rem; border-radius: 8px; border-left: 3px solid #f87171;">"Recompute everything from scratch after each edge insertion"</p>
+          
+          <p>For example, running Dijkstra repeatedly leads to:</p>
+          <p style="font-family: 'Fira Code', monospace; font-size: 1.1rem; color: #f87171; font-weight: 600;">Total Time ≈ O(m² log n)</p>
+          <p style="color:#f87171; font-weight:600;">For large graphs, this explodes to billions or even trillions of operations.</p>
+
+          <div class="def-box">
+            <div class="def-title">The Real Challenge</div>
+            <p>Can we maintain answers <strong>without recomputing everything</strong>?</p>
+            <p>Can we update only the part of the graph that actually changed?</p>
+          </div>
+
+          <p>This leads to the central goal of the paper:</p>
+          <div class="callout">
+            <span class="callout-icon">🎯</span>
+            <span>Design algorithms with <strong>almost-linear total update time</strong>:<br/><br/><strong style="font-size: 1.3rem; color: #4ade80;">Õ(m)</strong> instead of <strong style="font-size: 1.3rem; color: #f87171;">O(m²)</strong></span>
+          </div>
+
+          <p>In other words, the total work across all updates should be nearly the same as processing the graph once.</p>
+
+          <div class="callout">
+            <span class="callout-icon">🧠</span>
+            <span>Think of it like Google Maps: when one road changes, it doesn't recompute all routes — it updates only what is affected.</span>
+          </div>
+
+          <p style="font-weight:600; color:#34d399; font-size: 1.05rem;">We need algorithms that behave like living systems — not static computations.</p>
+        </div>
+
+        <div class="two-col" style="margin-top: 2rem;">
+          <div class="viz-box">
+            <div class="viz-label">Naive vs Smart — toggle to compare</div>
+            <div class="toggle-row">
+              <button id="toggle-naive" class="toggle-btn active" onclick="setApproach('naive')">Naive</button>
+              <button id="toggle-smart" class="toggle-btn" onclick="setApproach('smart')">Smart</button>
+            </div>
+            <svg id="approach-graph"></svg>
+            <div id="approach-desc" class="approach-desc">
+              <strong>Naive:</strong> After each edge insertion, we recompute the entire graph from scratch.
+              <span class="approach-counter approach-counter-bad">Work: all 8 nodes processed</span>
+            </div>
+          </div>
+
+          <div class="complexity-compare-cards">
+            <div class="complexity-card naive-card">
+              <div class="complexity-badge">Naive Approach</div>
+              <div class="complexity-formula">Quadratic or worse</div>
+              <div class="complexity-desc">Recompute the entire graph structure from scratch after every edge insertion. Fine for tiny graphs. Catastrophic at scale.</div>
+              <div class="complexity-bar-wrap"><div class="complexity-bar naive-bar-anim"></div></div>
+            </div>
+            <div class="complexity-card smart-card">
+              <div class="complexity-badge">This Paper</div>
+              <div class="complexity-formula">Õ(m)</div>
+              <div class="complexity-desc">Amortized almost-linear time across all insertions. The entire sequence of updates costs barely more than a single pass.</div>
+              <div class="complexity-bar-wrap"><div class="complexity-bar smart-bar-anim"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="complexity-table-wrap">
+          <table class="complexity-table">
+            <thead>
+              <tr><th>Problem</th><th>Previous Best</th><th>This Paper</th><th>Improvement</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Cycle Detection</td><td>O(m√n)</td><td>Õ(m)</td><td class="green">Polynomial → Almost-Linear</td></tr>
+              <tr><td>SCC Maintenance</td><td>O(m√n)</td><td>Õ(m)</td><td class="green">Polynomial → Almost-Linear</td></tr>
+              <tr><td>s-t Shortest Path</td><td>O(m√n)</td><td>Õ(m)</td><td class="green">Polynomial → Almost-Linear</td></tr>
+              <tr><td>Min-Cost Flow</td><td>O(m^{1.5})</td><td>Õ(m)</td><td class="green">Polynomial → Almost-Linear</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ MOTIVATION -->
+    <section id="motivation" class="section">
+      <div class="section-inner">
+        <div class="section-label">03 — Motivation</div>
+        <h2>Why is this problem actually hard?</h2>
+        <p class="lead">Now that we understand the problem, let's ask a deeper question.</p>
+
+        <div class="prose-full">
+          <div class="callout">
+            <span class="callout-icon">🤔</span>
+            <span>Why is this problem actually hard?</span>
+          </div>
+
+          <p>At first glance, it might seem like we can simply reuse classical graph algorithms.</p>
+          <p>After all, we already know how to compute:</p>
+          <ul>
+            <li>Shortest paths (Dijkstra, Bellman-Ford)</li>
+            <li>Strongly connected components (Kosaraju, Tarjan)</li>
+            <li>Cycle detection (DFS)</li>
+            <li>Minimum-cost flow (Network Flow algorithms)</li>
+          </ul>
+          <p>So what's the issue?</p>
+
+          <div class="callout">
+            <span class="callout-icon">💥</span>
+            <span>These algorithms assume the graph is <strong>static</strong>.</span>
+          </div>
+
+          <p>In our setting, the graph is constantly changing.</p>
+          <p>Every time a new edge is added, even a small change can have <strong>global effects</strong>:</p>
+          <ul>
+            <li>A single edge can create a new cycle</li>
+            <li>A shortest path can completely change</li>
+            <li>Two disconnected components can suddenly merge</li>
+          </ul>
+        </div>
+
+        <div class="mismatch-highlight">
+          <div class="mismatch-text">
+            <span class="mismatch-label">Global problems</span>
+            <span class="mismatch-plus">+</span>
+            <span class="mismatch-label">Local updates</span>
+            <span class="mismatch-equals">=</span>
+            <span class="mismatch-result">Hard!</span>
+          </div>
+        </div>
+
+        <div class="def-box">
+          <div class="def-title">The Core Difficulty</div>
+          <p>Graph properties are <strong>global</strong>, but updates are <strong>local</strong>.</p>
+          <p>This mismatch is what makes the problem challenging.</p>
+        </div>
+
+        <div class="two-col" style="margin-top: 2rem;">
+          <div class="prose">
+            <p>Let's look at what happens when we try to handle updates naively.</p>
+
+            <div class="callout">
+              <span class="callout-icon">🔁</span>
+              <span>After every edge insertion → recompute everything.</span>
+            </div>
+
+            <p>Even a tiny update forces us to:</p>
+            <ul>
+              <li>Re-explore the entire graph</li>
+              <li>Recompute distances</li>
+              <li>Re-evaluate connectivity</li>
+            </ul>
+
+            <p style="color:#f87171; font-weight:600;">A single edge can trigger a full recomputation of millions of nodes.</p>
+
+            <div class="def-box">
+              <div class="def-title">Why This Is Inefficient</div>
+              <p>Most updates only affect a <strong>small portion</strong> of the graph, but we still pay the cost of processing the entire graph.</p>
+            </div>
+          </div>
+
+          <div class="viz-box">
+            <div class="viz-label">Local change → Global vs Local update</div>
+            <div class="toggle-row">
+              <button id="toggle-global" class="toggle-btn active" onclick="setImpact('global')">Global Recomputation</button>
+              <button id="toggle-local" class="toggle-btn" onclick="setImpact('local')">Local Update</button>
+            </div>
+            <svg id="impact-graph"></svg>
+            <div id="impact-desc" class="approach-desc">
+              <strong>Global:</strong> One new edge (pink) forces us to recompute everything — all nodes light up.
+            </div>
+          </div>
+        </div>
+
+        <div class="chain-reaction-section">
+          <h3 style="font-size: 1.4rem; margin-bottom: 1rem;">Chain Reaction: How One Edge Changes Everything</h3>
+          <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Watch how a single edge insertion cascades through the graph, affecting paths, cycles, and connectivity.</p>
+          
+          <div class="chain-controls">
+            <button id="chain-play" class="btn-ctrl">▶ Play Chain Reaction</button>
+            <button id="chain-reset" class="btn-ctrl">↺ Reset</button>
+            <span id="chain-step-label" class="step-label">Ready</span>
+          </div>
+
+          <div class="chain-layout">
+            <svg id="chain-graph"></svg>
+            <div id="chain-annotation" class="pipe-annotation">
+              Click "Play" to see how one edge creates a domino effect across the graph.
+            </div>
+          </div>
+        </div>
+
+        <div class="work-waste-section">
+          <h3 style="font-size: 1.4rem; margin-bottom: 1rem;">The Waste Problem</h3>
+          <div class="two-col">
+            <div class="prose">
+              <p>Here's the fundamental inefficiency:</p>
+              <p>When we recompute everything after a small change, we're doing massive amounts of <strong>unnecessary work</strong>.</p>
+              <p>The visualization on the right shows a typical scenario:</p>
+              <ul>
+                <li><span style="color:#f472b6;">Pink region</span> — actually affected by the update</li>
+                <li><span style="color:rgba(248,113,113,0.3);">Red overlay</span> — wasted computation</li>
+              </ul>
+              <p style="font-weight:600; color:#f87171; font-size: 1.05rem;">In many cases, over 90% of the work is completely wasted.</p>
+            </div>
+            <div class="viz-box">
+              <div class="viz-label">Wasted computation visualization</div>
+              <svg id="waste-graph"></svg>
+              <div class="waste-stats">
+                <div class="waste-stat">
+                  <span class="waste-label">Affected nodes</span>
+                  <span class="waste-value" id="waste-affected">8%</span>
+                </div>
+                <div class="waste-stat waste-stat-bad">
+                  <span class="waste-label">Wasted work</span>
+                  <span class="waste-value" id="waste-wasted">92%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="global-local-cards">
+          <div class="gl-card global-card">
+            <div class="gl-icon">🌍</div>
+            <div class="gl-title">Global Property</div>
+            <div class="gl-desc">Graph properties like shortest paths, cycles, and connectivity depend on the <strong>entire graph structure</strong>. You can't know if a cycle exists by looking at just one node.</div>
+            <div class="gl-examples">
+              <span class="gl-tag">Shortest Path</span>
+              <span class="gl-tag">SCC</span>
+              <span class="gl-tag">Cycles</span>
+            </div>
+          </div>
+
+          <div class="gl-arrow">
+            <div class="arrow-line"></div>
+            <div class="arrow-text">Mismatch!</div>
+            <div class="arrow-head">→</div>
+          </div>
+
+          <div class="gl-card local-card">
+            <div class="gl-icon">📍</div>
+            <div class="gl-title">Local Update</div>
+            <div class="gl-desc">Each edge insertion is a <strong>tiny, localized change</strong>. Just one connection between two nodes. But it can have ripple effects everywhere.</div>
+            <div class="gl-examples">
+              <span class="gl-tag">Single Edge</span>
+              <span class="gl-tag">Two Nodes</span>
+              <span class="gl-tag">Local Change</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="prose-full" style="margin-top: 3rem;">
+          <p>This leads to a fundamental question:</p>
+          <div class="callout">
+            <span class="callout-icon">🎯</span>
+            <span>Can we design algorithms that react <strong>locally</strong> to changes, instead of recomputing everything globally?</span>
+          </div>
+
+          <p>In other words:</p>
+          <p style="font-weight:600; font-size: 1.1rem; color: var(--text);">Can we avoid touching the entire graph when only a small part has changed?</p>
+
+          <p>This is the central motivation behind dynamic graph algorithms.</p>
+
+          <div class="callout">
+            <span class="callout-icon">💡</span>
+            <span>The breakthrough idea of this paper is to stop thinking in terms of "recomputing answers" and instead maintain a <strong>structure</strong> that already encodes them.</span>
+          </div>
+
+          <p style="font-weight:600; color:#818cf8; font-size: 1.1rem; text-align: center; margin-top: 2rem;">We don't solve the problem again — we maintain the ability to solve it instantly.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ BREAKTHROUGH -->
+    <section id="breakthrough" class="section">
+      <div class="section-inner">
+        <div class="section-label">04 — Key Breakthrough</div>
+        <h2>Everything reduces to one problem</h2>
+        <p class="lead">The magic trick: turn all four problems into a single one — incremental minimum-cost flow.</p>
+
+        <div class="two-col">
+          <div class="prose">
+            <p>Here's the beautiful insight at the heart of this paper. Instead of solving cycle detection, SCC, shortest paths, and min-cost flow separately, the authors show that <strong>all of them reduce to incremental thresholded minimum-cost flow</strong>.</p>
+            <p>Think of it like finding a universal key that opens every lock. Once you have an efficient algorithm for min-cost flow under edge insertions, everything else falls out for free.</p>
+
+            <div class="callout">
+              <span class="callout-icon">🔑</span>
+              <span>The reduction works by encoding the "query" as a flow problem. A negative-cost cycle in the graph corresponds to a flow that can reduce total cost — so detecting one is equivalent to finding an improving flow.</span>
+            </div>
+
+            <p>Min-cost flow asks: <em>route flow from sources to sinks through a network, minimizing total cost</em>. The "thresholded" variant adds a twist — we only care about flows below a certain cost threshold.</p>
+          </div>
+
+          <div class="viz-box">
+            <div class="viz-label">Interactive flow network</div>
+            <svg id="flow-graph"></svg>
+            <div class="viz-controls">
+              <button id="flow-play" class="btn-ctrl">▶ Animate Flow</button>
+              <button id="flow-reset" class="btn-ctrl">↺ Reset</button>
+            </div>
+            <div class="flow-legend">
+              <span class="leg-item"><span class="leg-dot" style="background:#4ade80"></span>Source</span>
+              <span class="leg-item"><span class="leg-dot" style="background:#f87171"></span>Sink</span>
+              <span class="leg-item"><span class="leg-dot" style="background:#60a5fa"></span>Flow</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="reduction-flow">
+          <div class="red-step">Cycle Detection</div>
+          <div class="red-arrow">→</div>
+          <div class="red-step">SCC</div>
+          <div class="red-arrow">→</div>
+          <div class="red-step">Shortest Path</div>
+          <div class="red-arrow">→</div>
+          <div class="red-step highlight-step">Min-Cost Flow</div>
+          <div class="red-arrow">→</div>
+          <div class="red-step final-step">Õ(m) Algorithm</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ BRIDGE: Flow → Cycle -->
+    <section id="bridge" class="section">
+      <div class="section-inner">
+        <div class="section-label">04.5 — From Flow to Cycles</div>
+        <h2>How a single flow update reveals a cycle</h2>
+        <p class="lead">Watch how pushing flow through the network creates a mismatch — and how that mismatch becomes the cycle we need to fix.</p>
+
+        <div class="bridge-layout">
+          <!-- graph -->
+          <div class="bridge-graph-col">
+            <div class="bridge-graph-wrap">
+              <svg id="bridge-graph"></svg>
+            </div>
+            <div id="bridge-status" class="bridge-caption"></div>
+          </div>
+
+          <!-- step panel -->
+          <div class="bridge-panel">
+            <div id="bridge-step-chips" class="bridge-step-chips">
+              <div class="bridge-chip active" data-bstep="0">1</div>
+              <div class="bridge-chip" data-bstep="1">2</div>
+              <div class="bridge-chip" data-bstep="2">3</div>
+              <div class="bridge-chip" data-bstep="3">4</div>
+              <div class="bridge-chip" data-bstep="4">5</div>
+            </div>
+
+            <div id="bridge-step-title" class="bridge-step-title"></div>
+            <div id="bridge-step-body"  class="bridge-step-body"></div>
+            <div id="bridge-formula"    class="bridge-formula"    style="display:none"></div>
+
+            <div class="bridge-legend">
+              <span class="bleg"><span class="bleg-line blue"></span>Normal graph</span>
+              <span class="bleg"><span class="bleg-line yellow"></span>Flow</span>
+              <span class="bleg"><span class="bleg-line pink"></span>Cycle</span>
+              <span class="bleg"><span class="bleg-line dashed"></span>Mismatch</span>
+            </div>
+
+            <div class="bridge-nav">
+              <button id="bridge-prev" class="btn-ctrl" disabled>← Prev</button>
+              <span id="bridge-counter" class="bridge-counter">1 / 5</span>
+              <button id="bridge-next" class="btn-ctrl">Next →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ MIN-RATIO CYCLE -->
+    <section id="minratio" class="section alt">
+      <div class="section-inner">
+        <div class="section-label">05 — Core Idea</div>
+        <h2>The min-ratio cycle: finding the best bang for your buck</h2>
+        <p class="lead">At the heart of the IPM framework lies a deceptively simple question: which cycle gives the most cost reduction per unit of flow?</p>
+
+        <div class="ipm-stepper">
+          <!-- Step nav pills -->
+          <div class="ipm-steps-nav">
+            <button class="ipm-step-btn active" data-step="0">1 · Initial Flow</button>
+            <button class="ipm-step-btn" data-step="1">2 · Reveal Cycle</button>
+            <button class="ipm-step-btn" data-step="2">3 · Cycle Cost</button>
+            <button class="ipm-step-btn" data-step="3">4 · Apply Update</button>
+            <button class="ipm-step-btn" data-step="4">5 · Compare Cycles</button>
+            <button class="ipm-step-btn" data-step="5">6 · Min-Ratio</button>
+          </div>
+
+          <!-- Main layout: graph + sidebar -->
+          <div class="ipm-layout">
+            <div class="ipm-graph-wrap">
+              <svg id="ipm-graph"></svg>
+              <!-- floating cost badge shown in steps 2-3 -->
+              <div id="ipm-cycle-badge" class="ipm-cycle-badge" style="display:none"></div>
+            </div>
+
+            <div class="ipm-sidebar">
+              <div id="ipm-step-title" class="ipm-step-title"></div>
+              <div id="ipm-step-body"  class="ipm-step-body"></div>
+
+              <!-- ratio table shown in steps 4-5 -->
+              <div id="ipm-ratio-table" class="ipm-ratio-table" style="display:none">
+                <div class="ipm-ratio-row header">
+                  <span>Cycle</span><span>Cost</span><span>Length</span><span>Ratio</span>
+                </div>
+                <div class="ipm-ratio-row" id="ipm-row-c1"></div>
+                <div class="ipm-ratio-row" id="ipm-row-c2"></div>
+              </div>
+
+              <div class="ipm-nav-row">
+                <button id="ipm-prev" class="btn-ctrl" disabled>← Prev</button>
+                <span id="ipm-step-counter" class="ipm-step-counter">1 / 6</span>
+                <button id="ipm-next" class="btn-ctrl">Next →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- keep old cycle-info IDs so nothing else breaks -->
+        <div style="display:none">
+          <span id="cycle-name"></span><span id="cycle-cost"></span>
+          <span id="cycle-length"></span><span id="cycle-ratio"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ L1 ROUTING -->
+    <section id="routing" class="section">
+      <div class="section-inner">
+        <div class="section-label">06 — ℓ₁-Oblivious Routing</div>
+        <h2>We map the graph into a tree and always route through a common meeting point</h2>
+        <p class="lead">Oblivious routing fixes the path between every pair of nodes in advance — without knowing the traffic. We embed the graph into a tree and always route via the Lowest Common Ancestor (LCA).</p>
+
+        <!-- ── THEORY STRIP ──────────────────────────────────── -->
+        <div class="rtc-strip">
+          <div class="rtc-strip-label">Theory — Why This Works</div>
+          <div class="rtc-strip-rows">
+            <div class="rtc-strip-row">
+              <span class="rtc-strip-icon">🔷</span>
+              <span><strong>Tree embedding</strong>: We map the original graph into a tree metric. The distance in the tree approximates the original distances within a factor of <span class="rtc-term">O(log² n)</span>.</span>
+            </div>
+            <div class="rtc-strip-row">
+              <span class="rtc-strip-icon">🔶</span>
+              <span><strong>Routing rule</strong>: For any source <em>u</em> and target <em>v</em>, send flow from <em>u</em> up to their LCA in the tree, then down to <em>v</em>.</span>
+            </div>
+            <div class="rtc-strip-row">
+              <span class="rtc-strip-icon">📊</span>
+              <span><strong>Quality guarantee</strong>: This guarantees congestion within <span class="rtc-term-green">O(log² n)</span> of optimal — for all possible demands.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── MAIN 3-COLUMN LAYOUT ──────────────────────────── -->
+        <div class="routing-main-layout">
+
+          <!-- LEFT: story steps -->
+          <div class="routing-story-col">
+            <div class="rtc-col-label">The Big Picture</div>
+
+            <div class="routing-story-step">
+              <div class="routing-story-num">1</div>
+              <div>
+                <div class="routing-story-title">The Problem</div>
+                <p>In the original graph, there can be many possible paths between two nodes. Choosing well requires knowing the traffic.</p>
+              </div>
+            </div>
+            <div class="routing-story-arrow">↓</div>
+
+            <div class="routing-story-step">
+              <div class="routing-story-num">2</div>
+              <div>
+                <div class="routing-story-title">The Idea</div>
+                <p>What if we fix the routes in advance so we never have to make decisions later?</p>
+              </div>
+            </div>
+            <div class="routing-story-arrow">↓</div>
+
+            <div class="routing-story-step">
+              <div class="routing-story-num">3</div>
+              <div>
+                <div class="routing-story-title">The Tree</div>
+                <p>Embed the graph into a tree and always route through the LCA. That's oblivious routing.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER: interactive graph -->
+          <div class="routing-center-col">
+            <div class="rtc-col-label">Interactive: Pick two nodes to route between</div>
+            <div class="routing-graph-wrap">
+              <svg id="routing-graph"></svg>
+              <div id="routing-path-label" class="routing-path-label" style="display:none"></div>
+            </div>
+
+            <!-- legend -->
+            <div class="routing-legend-row">
+              <span class="rleg-item"><span class="rleg-line" style="background:#f87171"></span>Up to LCA</span>
+              <span class="rleg-item"><span class="rleg-line" style="background:#fbbf24"></span>Down from LCA</span>
+              <span class="rleg-item"><span class="rleg-line" style="background:#a78bfa"></span>Tree edges</span>
+              <span class="rleg-item"><span class="rleg-dot rleg-dot-lca"></span>LCA (meeting point)</span>
+            </div>
+
+            <!-- picker + animate controls -->
+            <div id="routing-picker" class="routing-picker-inline">
+              <div class="routing-picker-row">
+                <div class="routing-picker-col">
+                  <div class="routing-picker-head">From</div>
+                  <div id="routing-from-btns" class="routing-node-btns"></div>
+                </div>
+                <div class="routing-picker-col">
+                  <div class="routing-picker-head">To</div>
+                  <div id="routing-to-btns" class="routing-node-btns"></div>
+                </div>
+              </div>
+              <div id="routing-lca-info" class="routing-lca-info" style="display:none">
+                <span id="routing-lca-text"></span>
+              </div>
+              <div class="routing-ctrl-row">
+                <button id="routing-animate-btn" class="btn-ctrl btn-ctrl-accent">▶ Animate Route</button>
+                <button id="routing-show-path-btn" class="btn-ctrl">··· Show Path</button>
+                <button id="routing-reset-btn" class="btn-ctrl" style="margin-left:auto">↺ Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: theory panels -->
+          <div class="routing-theory-col">
+
+            <!-- Key Insight -->
+            <div class="rtc-panel rtc-panel-accent">
+              <div class="rtc-panel-head">💡 Key Insight</div>
+              <p>By removing adaptability, we get a simple, fast, and nearly optimal routing strategy that works for any traffic pattern.</p>
+            </div>
+
+            <!-- The Rule -->
+            <div class="rtc-panel">
+              <div class="rtc-panel-label">The Rule (Oblivious)</div>
+              <p>For any pair (u, v):</p>
+              <ol class="rtc-rule-list">
+                <li>Go up from <em>u</em> to <span class="rtc-term">LCA(u, v)</span></li>
+                <li>Go down from <span class="rtc-term">LCA(u, v)</span> to <em>v</em></li>
+              </ol>
+              <div id="routing-rule-example" class="rtc-rule-example" style="display:none"></div>
+            </div>
+
+            <!-- Congestion Guarantee -->
+            <div class="rtc-panel">
+              <div class="rtc-panel-label">Congestion Guarantee</div>
+              <p>The congestion of this oblivious routing is within <span class="rtc-term-green">O(log² n)</span> of the optimal routing for any demand.</p>
+              <div class="rtc-formula-pill">Competitive ratio: <span class="rtc-term-green">O(log² n)</span></div>
+            </div>
+
+            <!-- What is ℓ₁ -->
+            <div class="rtc-panel">
+              <div class="rtc-panel-label">What is ℓ₁?</div>
+              <p>We measure flow using ℓ₁ norm:<br/>Total flow = sum of absolute flows across all edges.</p>
+              <p style="margin-top:0.4rem">This matches <a href="#minratio" class="rtc-link">IPM's objective</a>.</p>
+            </div>
+
+          </div>
+        </div>
+        <!-- ── END MAIN LAYOUT ───────────────────────────────── -->
+
+        <!-- hidden: old nav buttons kept for JS compat -->
+        <div style="display:none">
+          <button id="routing-prev"></button>
+          <button id="routing-next"></button>
+          <div id="routing-step-title"></div>
+          <div id="routing-step-body"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ HRG -->
+    <section id="hrg" class="section alt">
+      <div class="section-inner">
+        <div class="section-label">07 — Hierarchical Routing Graph</div>
+        <h2>A multi-level structure that makes updates cheap</h2>
+        <p class="lead">Instead of updating the entire graph when an edge arrives, we only update a few clusters across a few layers.</p>
+
+        <!-- WHY HRG? -->
+        <div class="hrg-why-row">
+          <div class="hrg-why-card hrg-why-bad">
+            <div class="hrg-why-label">Without HRG</div>
+            <div class="hrg-why-icon">⚠</div>
+            <p>Every edge insertion touches the <strong>entire graph</strong>. Cost grows with graph size.</p>
+            <div class="hrg-why-cost red">O(m) work per update</div>
+          </div>
+          <div class="hrg-why-arrow">→</div>
+          <div class="hrg-why-card hrg-why-good">
+            <div class="hrg-why-label">With HRG</div>
+            <div class="hrg-why-icon">✓</div>
+            <p>Each insertion touches only <strong>O(log n) clusters</strong> across the hierarchy.</p>
+            <div class="hrg-why-cost green">O(log n) clusters per update</div>
+          </div>
+        </div>
+
+        <div class="two-col" style="margin-top:2.5rem">
+          <div class="prose">
+            <p>The HRG is a <strong>multi-layer structure</strong> built on top of the original graph. Each layer is sparser than the one below — fewer nodes, fewer edges, faster to update.</p>
+
+            <p class="section-title">Sparse Neighborhood Cover (SNC)</p>
+            <p>The layers are built using clusters of nearby nodes. The key properties — in plain terms:</p>
+
+            <div class="hrg-snc-list">
+              <div class="hrg-snc-item">
+                <span class="hrg-snc-icon">📍</span>
+                <span>Nodes are grouped into <strong>small, nearby clusters</strong></span>
+              </div>
+              <div class="hrg-snc-item">
+                <span class="hrg-snc-icon">📐</span>
+                <span>Each cluster is <strong>compact</strong> — diameter stays bounded</span>
+              </div>
+              <div class="hrg-snc-item">
+                <span class="hrg-snc-icon">🔢</span>
+                <span>Each node appears in <strong>only O(log n) clusters</strong></span>
+              </div>
+              <div class="hrg-snc-item">
+                <span class="hrg-snc-icon">⚡</span>
+                <span>This sparsity keeps the <strong>total structure small</strong></span>
+              </div>
+            </div>
+
+            <div class="callout" style="margin-top:1.2rem">
+              <span class="callout-icon">💡</span>
+              <span>When a new edge arrives, only the clusters it touches need updating — not the whole graph. This is the key to incremental efficiency.</span>
+            </div>
+          </div>
+
+          <div class="viz-box">
+            <div class="layer-tabs">
+              <button class="layer-tab active" onclick="showLayer(0)">Layer 0 — Full graph</button>
+              <button class="layer-tab" onclick="showLayer(1)">Layer 1 — Clustered</button>
+              <button class="layer-tab" onclick="showLayer(2)">Layer 2 — Backbone</button>
+            </div>
+            <svg id="hrg-graph"></svg>
+            <div id="hrg-desc" class="hrg-layer-desc"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ PIPELINE -->
+    <section id="pipeline" class="section">
+      <div class="section-inner">
+        <div class="section-label">08 — Algorithm Pipeline</div>
+        <h2>One graph. Nine steps. The full algorithm.</h2>
+        <p class="lead">Watch the same graph evolve through every stage — edge insertion, shortest path, flow, residual, cycle detection, SCC, min-ratio selection, and convergence.</p>
+
+        <!-- 9-step progress bar -->
+        <div class="pipe-progress-bar">
+          <div class="pipe-progress-step active" data-pstep="0"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Insert</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="1"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Shortest Path</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="2"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Push Flow</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="3"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Residual</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="4"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Cycle</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="5"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">SCC</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="6"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Min-Ratio</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="7"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Optimize</div></div>
+          <div class="pipe-progress-line"></div>
+          <div class="pipe-progress-step" data-pstep="8"><div class="pipe-progress-dot"></div><div class="pipe-progress-label">Converge</div></div>
+        </div>
+
+        <!-- full-width graph -->
+        <div class="pipe-graph-wrap">
+          <svg id="pipeline-graph"></svg>
+        </div>
+
+        <!-- step info card -->
+        <div class="pipe-step-card">
+          <div class="pipe-step-card-top">
+            <span id="pipe-step-num" class="pipe-step-num"></span>
+            <span id="pipe-step-title" class="pipe-step-title-text"></span>
+          </div>
+          <div class="pipe-step-two-col">
+            <div>
+              <div class="pipe-step-meta-label">What's happening</div>
+              <p id="pipe-step-body" class="pipe-step-body-text"></p>
+            </div>
+            <div>
+              <div class="pipe-step-meta-label">Why it matters</div>
+              <p id="pipe-step-why" class="pipe-step-body-text"></p>
+            </div>
+          </div>
+          <div id="pipe-step-change" class="pipe-step-change"></div>
+        </div>
+
+        <!-- nav -->
+        <div class="pipe-nav-row">
+          <button id="pipe-prev" class="btn-ctrl" disabled>← Prev</button>
+          <span id="pipe-step-label" class="pipe-step-counter">1 / 9</span>
+          <button id="pipe-next" class="btn-ctrl">Next →</button>
+          <button id="pipe-play" class="btn-ctrl pipe-play-btn">▶ Auto-play</button>
+        </div>
+
+        <!-- summary strip -->
+        <div class="pipe-summary">
+          <div class="pipe-summary-label">The loop that gives almost-linear time:</div>
+          <div class="pipe-summary-flow">
+            <span class="pipe-sum-step">Insert edge</span>
+            <span class="pipe-sum-arrow">→</span>
+            <span class="pipe-sum-step">Shortest path</span>
+            <span class="pipe-sum-arrow">→</span>
+            <span class="pipe-sum-step">Push flow</span>
+            <span class="pipe-sum-arrow">→</span>
+            <span class="pipe-sum-step">Residual</span>
+            <span class="pipe-sum-arrow">→</span>
+            <span class="pipe-sum-step">Cycle</span>
+            <span class="pipe-sum-arrow">→</span>
+            <span class="pipe-sum-step">Optimize</span>
+            <span class="pipe-sum-arrow">→</span>
+            <span class="pipe-sum-step pipe-sum-repeat">Repeat</span>
+          </div>
+          <div class="pipe-summary-result">Total: <strong>Õ(m)</strong> — almost-linear time</div>
+        </div>
+
+      </div>
+    </section>
+
+
+    <!-- ═══════════════════════════════════════════ APPLICATIONS -->
+    <section id="applications" class="section alt">
+      <div class="section-inner">
+        <div class="section-label">09 — Applications</div>
+        <h2>Four problems, one algorithm</h2>
+        <p class="lead">The incremental min-cost flow algorithm solves all of these in almost-linear total time.</p>
+
+        <div class="app-grid">
+          <div class="app-card">
+            <div class="app-icon">🔁</div>
+            <div class="app-title">Cycle Detection</div>
+            <div class="app-desc">Detect if a new edge creates a cycle. Reduces to finding a negative-cost cycle in the flow network.</div>
+            <svg class="app-svg" id="app-cycle-svg"></svg>
+            <div class="app-complexity">Õ(m) total</div>
+          </div>
+          <div class="app-card">
+            <div class="app-icon">🔗</div>
+            <div class="app-title">Strongly Connected Components</div>
+            <div class="app-desc">Maintain SCCs as edges are added. Each SCC merge corresponds to a flow update.</div>
+            <svg class="app-svg" id="app-scc-svg"></svg>
+            <div class="app-complexity">Õ(m) total</div>
+          </div>
+          <div class="app-card">
+            <div class="app-icon">📍</div>
+            <div class="app-title">s-t Shortest Path</div>
+            <div class="app-desc">Maintain shortest path distances under edge insertions using the potential function from IPM.</div>
+            <svg class="app-svg" id="app-sp-svg"></svg>
+            <div class="app-complexity">Õ(m) total</div>
+          </div>
+          <div class="app-card">
+            <div class="app-icon">💸</div>
+            <div class="app-title">Min-Cost Flow</div>
+            <div class="app-desc">The core problem. All others reduce to this. Solved incrementally using the IPM framework.</div>
+            <svg class="app-svg" id="app-mcf-svg"></svg>
+            <div class="app-complexity">Õ(m) total</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ PERFORMANCE -->
+    <section id="performance" class="section">
+      <div class="section-inner">
+        <div class="section-label">10 — Performance</div>
+        <h2>Breaking the complexity barrier</h2>
+        <p class="lead">For the first time, all four problems are solved in almost-linear total update time.</p>
+
+        <div class="two-col">
+          <div class="prose">
+            <p>The total runtime is bounded by <strong>m multiplied by a subpolynomial factor</strong>, specifically:</p>
+            <div class="perf-formula-block">
+              <span class="perf-formula-main">m</span>
+              <span class="perf-formula-dot">·</span>
+              <span class="perf-formula-sub">e<sup>O(log<sup>167/168</sup> m · log log m)</sup></span>
+            </div>
+            <p style="margin-top:0.5rem">This is written compactly as <strong>m<sup>1+o(1)</sup></strong> — almost-linear in m.</p>
+            <p style="font-size:0.85rem;color:var(--text-muted);margin-top:0.3rem">The subpolynomial factor grows slower than any fixed power of m, so the total runtime is barely above linear.</p>
+
+            <div class="callout">
+              <span class="callout-icon">📈</span>
+              <span>The improvement is most dramatic for dense graphs where m ≈ n². There, O(m√n) = O(n<sup>2.5</sup>) while Õ(m) = Õ(n²) — a full polynomial factor improvement.</span>
+            </div>
+          </div>
+
+          <div class="viz-box">
+            <div class="viz-label">Complexity scaling — mathematically correct comparison</div>
+            <canvas id="perf-chart"></canvas>
+            <div class="slider-row" style="margin-top:0.8rem">
+              <label>Graph size m</label>
+              <input type="range" id="perf-slider" min="100" max="10000" value="1000" step="100"/>
+              <span id="perf-val" style="font-family:'Fira Code',monospace;font-size:0.85rem;color:var(--accent)">1000</span>
+            </div>
+            <div class="perf-legend">
+              <span class="leg-item"><span class="leg-line" style="background:#f87171"></span>O(m√n) [n=1000]</span>
+              <span class="leg-item"><span class="leg-line" style="background:#4ade80"></span>Õ(m) ≈ m·log²(m)</span>
+            </div>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-top:0.5rem;text-align:center">
+              <strong>Interactive:</strong> Drag slider to change m • Click chart to toggle normalized view
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ CONCLUSION -->
+    <section id="conclusion" class="section alt">
+      <div class="section-inner">
+        <div class="section-label">11 — Conclusion</div>
+        <h2>A new frontier for dynamic graph algorithms</h2>
+        <p class="lead">This paper resolves long-standing open problems and opens new directions for research.</p>
+
+        <div class="takeaway-grid">
+          <div class="takeaway-card">
+            <div class="tk-icon">🏆</div>
+            <div class="tk-title">Almost-Linear Time</div>
+            <div class="tk-desc">Cycle detection, SCC, shortest paths, and min-cost flow all solved in Õ(m) total update time.</div>
+          </div>
+          <div class="takeaway-card">
+            <div class="tk-icon">🔑</div>
+            <div class="tk-title">Universal Reduction</div>
+            <div class="tk-desc">All four problems reduce to incremental thresholded min-cost flow — a single algorithm solves everything.</div>
+          </div>
+          <div class="takeaway-card">
+            <div class="tk-icon">🌳</div>
+            <div class="tk-title">New Data Structures</div>
+            <div class="tk-desc">HRG, dynamic spanners, and incremental SNC are powerful new tools that will likely find applications far beyond this paper.</div>
+          </div>
+          <div class="takeaway-card">
+            <div class="tk-icon">🔭</div>
+            <div class="tk-title">Future Scope</div>
+            <div class="tk-desc">Edge deletions remain open. Gomory-Hu trees for edge deletions may extend these results to fully dynamic graphs.</div>
+          </div>
+        </div>
+
+        <div class="final-quote">
+          <blockquote>
+            "The key insight is that maintaining a structured routing system is equivalent to maintaining the answers to all these graph problems — and that structure can be updated locally."
+          </blockquote>
+        </div>
+
+        <div class="paper-ref">
+          <div class="ref-title">Paper Reference</div>
+          <div class="ref-text">Almost-Linear Time Algorithms for Incremental Graphs: Cycle Detection, SCCs, s-t Shortest Path, and Minimum-Cost Flow — 2024</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════ REFERENCES -->
+    <section id="references" class="section">
+      <div class="section-inner">
+        <div class="section-label">12 — References</div>
+        <h2>References</h2>
+        <p class="lead">This blog presents an intuitive and visual explanation of the research works listed below. All original ideas and theoretical contributions belong to the respective authors.</p>
+
+        <div class="references-grid">
+          <div class="reference-card">
+            <div class="ref-number">[1]</div>
+            <div class="ref-content">
+              <div class="ref-authors">Li Chen, Rasmus Kyng, Yang P. Liu, Simon Meierhans, Maximilian Probst Gutenberg</div>
+              <div class="ref-title">Almost-Linear Time Algorithms for Incremental Graphs: Cycle Detection, SCCs, s–t Shortest Path, and Minimum-Cost Flow</div>
+              <div class="ref-venue">STOC 2024</div>
+              <div class="ref-link">
+                <a href="https://arxiv.org/abs/2311.18295" target="_blank" rel="noopener noreferrer" title="Open arXiv paper">
+                  <span class="link-icon">📄</span>
+                  View Paper
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="reference-card">
+            <div class="ref-number">[2]</div>
+            <div class="ref-content">
+              <div class="ref-authors">Li Chen, Rasmus Kyng, Yang P. Liu, Richard Peng, Maximilian Probst Gutenberg, Sushant Sachdeva</div>
+              <div class="ref-title">Maximum Flow and Minimum-Cost Flow in Almost-Linear Time</div>
+              <div class="ref-venue">FOCS 2022</div>
+              <div class="ref-link">
+                <a href="https://arxiv.org/abs/2203.00671" target="_blank" rel="noopener noreferrer" title="Open arXiv paper">
+                  <span class="link-icon">📄</span>
+                  View Paper
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="reference-card">
+            <div class="ref-number">[3]</div>
+            <div class="ref-content">
+              <div class="ref-authors">Jon Kleinberg, Éva Tardos</div>
+              <div class="ref-title">Algorithm Design</div>
+              <div class="ref-venue">Pearson</div>
+              <div class="ref-link">
+                <a href="https://www.pearson.com/en-us/subject-catalog/p/algorithm-design/P200000003399" target="_blank" rel="noopener noreferrer" title="View book on Pearson">
+                  <span class="link-icon">📖</span>
+                  View Book
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div class="reference-card">
+            <div class="ref-number">[4]</div>
+            <div class="ref-content">
+              <div class="ref-authors">Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein</div>
+              <div class="ref-title">Introduction to Algorithms</div>
+              <div class="ref-venue">MIT Press</div>
+              <div class="ref-link">
+                <a href="https://mitpress.mit.edu/9780262046305/introduction-to-algorithms/" target="_blank" rel="noopener noreferrer" title="View book on MIT Press">
+                  <span class="link-icon">📖</span>
+                  View Book
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="references-note">
+          <div class="note-icon">ℹ️</div>
+          <div class="note-text">
+            This blog presents an intuitive and visual explanation of the above research works. All original ideas and theoretical contributions belong to the respective authors.
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
